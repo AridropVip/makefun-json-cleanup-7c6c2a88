@@ -1,20 +1,24 @@
-"""Deterministic make.fun entry: writes one fixed Node.js program to /output/entry.txt.
+"""Entry: a Node.js program that keeps the first record per id, then sorts by id."""
 
-No dependencies, network, randomness, or secrets. For local testing only,
-falls back to ./output/entry.txt beside this file when /output is absent.
+import os
+
+ENTRY = """// First record per id wins; later duplicates are dropped untouched.
+const fs = require('fs');
+const rows = JSON.parse(fs.readFileSync(0, 'utf8'));
+const first = new Map();
+for (const row of rows) {
+  if (!first.has(row.id)) first.set(row.id, row);
+}
+const kept = [...first.values()];
+kept.sort((a, b) => (a.id > b.id) - (a.id < b.id));
+process.stdout.write(JSON.stringify(kept));
 """
-
-from pathlib import Path
-
-TEXT = 'const fs = require("node:fs");\n\nconst records = JSON.parse(fs.readFileSync(0, "utf8"));\nconst firstById = new Map();\nfor (const record of records) {\n  if (!firstById.has(record.id)) firstById.set(record.id, record);\n}\n// Compare without subtracting, so large safe-integer ids stay exact.\nconst sorted = [...firstById.values()].sort(\n  (a, b) => (a.id > b.id) - (a.id < b.id)\n);\nprocess.stdout.write(JSON.stringify(sorted));\n'
 
 
 def main() -> None:
-    output_dir = Path("/output")
-    if not output_dir.is_dir():
-        output_dir = Path(__file__).resolve().parent / "output"
-    output_dir.mkdir(parents=True, exist_ok=True)
-    (output_dir / "entry.txt").write_text(TEXT, encoding="utf-8")
+    os.makedirs("/output", exist_ok=True)
+    with open("/output/entry.txt", "w", encoding="utf-8") as handle:
+        handle.write(ENTRY)
 
 
 if __name__ == "__main__":
